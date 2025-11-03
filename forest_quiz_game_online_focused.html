@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🌲 Green Forest Online Quiz</title>
+<style>
+body {font-family: Arial, sans-serif; background: #e6f7ea; color: #1d3b24; margin: 0; text-align: center;}
+.container {max-width: 800px; margin: 20px auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);}
+button {background: #2f7a3e; color: white; border: none; border-radius: 6px; padding: 10px 20px; cursor: pointer; margin: 5px;}
+button:hover {background: #256331;}
+.card {background: #f6fff6; border: 1px solid #d7efdc; border-radius: 8px; padding: 10px; margin: 10px auto;}
+#playersList, #messages {text-align: left;}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>🌲 Green Forest Online Room</h2>
+<p>Create or join an online quiz room and play live with friends.</p>
+<div>
+<input id="roomId" placeholder="Enter room name (e.g., forest-fun)" style="padding:8px; width:70%; border-radius:6px; border:1px solid #ccc;">
+<button id="hostBtn">Host Room</button>
+<button id="joinBtn">Join Room</button>
+</div>
+
+<div id="roomSection" style="display:none;">
+<h3 id="roomName"></h3>
+<div id="playersList" class="card"></div>
+<div>
+<input id="messageInput" placeholder="Type message..." style="padding:8px; width:70%; border-radius:6px; border:1px solid #ccc;">
+<button id="sendBtn">Send</button>
+</div>
+<div id="messages" class="card" style="height:200px; overflow-y:auto;"></div>
+</div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script>
+let peer, conn;
+let isHost = false;
+let connections = [];
+
+const roomInput = document.getElementById('roomId');
+const roomSection = document.getElementById('roomSection');
+const messages = document.getElementById('messages');
+const playersList = document.getElementById('playersList');
+const messageInput = document.getElementById('messageInput');
+
+function log(msg) {
+  const p = document.createElement('div');
+  p.textContent = msg;
+  messages.appendChild(p);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+function updatePlayers() {
+  playersList.innerHTML = '<strong>Connected Players:</strong><br>' + connections.map(c => c.peer).join('<br>');
+}
+
+document.getElementById('hostBtn').onclick = () => {
+  const room = roomInput.value.trim();
+  if(!room) return alert('Enter a room name');
+  isHost = true;
+  peer = new Peer(room);
+  peer.on('open', id => {
+    document.getElementById('roomName').innerText = `Hosting Room: ${id}`;
+    roomSection.style.display = 'block';
+    log('Waiting for players...');
+  });
+  peer.on('connection', c => {
+    connections.push(c);
+    log(`Player joined: ${c.peer}`);
+    updatePlayers();
+    c.on('data', d => {
+      log(`${c.peer}: ${d}`);
+      broadcast(`${c.peer}: ${d}`);
+    });
+  });
+};
+
+document.getElementById('joinBtn').onclick = () => {
+  const room = roomInput.value.trim();
+  if(!room) return alert('Enter a room name');
+  peer = new Peer();
+  conn = peer.connect(room);
+  conn.on('open', () => {
+    document.getElementById('roomName').innerText = `Joined Room: ${room}`;
+    roomSection.style.display = 'block';
+    log('Connected to host.');
+  });
+  conn.on('data', d => log(d));
+};
+
+function broadcast(msg) {
+  connections.forEach(c => c.send(msg));
+}
+
+document.getElementById('sendBtn').onclick = () => {
+  const text = messageInput.value.trim();
+  if(!text) return;
+  if(isHost) {
+    log(`Host: ${text}`);
+    broadcast(`Host: ${text}`);
+  } else if(conn && conn.open) {
+    conn.send(text);
+    log(`You: ${text}`);
+  }
+  messageInput.value = '';
+};
+</script>
+</body>
+</html>
